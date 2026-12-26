@@ -3551,6 +3551,8 @@
           "top_k",
           "mode",
           "startup_pins_only",
+          "memory_bodies",
+          "source_span_chars",
           "include_knowledge",
           "include_conversations",
           "include_chunks",
@@ -4869,6 +4871,7 @@
           "record_schema",
           "memory_key",
           "judge_extraction",
+          "strict_source_indices",
           "defer"
         ],
         "share": [

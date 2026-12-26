@@ -797,6 +797,8 @@ class _MemorySearchHit(
     # The id of the head the guidance read found holding the served body, private: a
     # decision hit's trust fields name its own lineage edges by it. '' when none was read.
     _memory_id: str = ""
+    # Scoped evidence call carried into a source-mode context pack, never on the wire.
+    _source_evidence_read: str = ""
     # A decision hit's trust fields with its quote and the quoted document's facts, read
     # under an input's `_serve_quotes`, private and never parked: search.query's memory
     # section serves the quote from them on its first page. None when not read.

@@ -44,6 +44,7 @@ from server.memory.app.extract.parse import (
     _looks_truncated,
     _parse_fact_list,
     _salvage_fact_objects,
+    validate_source_indices,
 )
 from server.memory.app.extract.prompts import (
     _build_extraction_user_prompt,
@@ -498,6 +499,17 @@ def _log_parse_discards(discards: list[str]) -> None:
         )
 
 
+def _fact_parser(message_count: int) -> tuple[Callable[[str], list[ExtractedFact]], list[str]]:
+    """One call's parser and discards, reset on each retry's response."""
+    discards: list[str] = []
+
+    def parse(text: str) -> list[ExtractedFact]:
+        discards.clear()
+        return _parse_fact_list(text, discards=discards, source_message_count=message_count)
+
+    return parse, discards
+
+
 @staged("extract")
 async def extract_from_messages(
     messages: list[dict[str, object]],
@@ -522,6 +534,7 @@ async def extract_from_messages(
     agent_learnings: bool = False,
     coding_session: bool = False,
     fix_record: bool = False,
+    strict_source_indices: bool = False,
 ) -> ExtractionResult:
     """Run one LLM completion to extract memorable facts from messages.
 
@@ -584,12 +597,7 @@ async def extract_from_messages(
     # JSON mode keeps the reply valid JSON; one failed parse is retried on top of it.
     json_format = {"type": "json_object"}
     prompt_key = scoped_key(system_prompt, user_prompt, max_tokens, json_format, org=org)
-    parse_discards: list[str] = []
-
-    def _parse(text: str) -> list[ExtractedFact]:
-        # Discards belong to the parse that produced `facts`; reset per call.
-        parse_discards.clear()
-        return _parse_fact_list(text, discards=parse_discards)
+    _parse, parse_discards = _fact_parser(len(messages))
 
     accumulated, facts, truncation = await _complete_and_parse(
         client,
@@ -615,6 +623,9 @@ async def extract_from_messages(
             discards=parse_discards,
             accumulated=accumulated,
         )
+
+    if strict_source_indices:
+        validate_source_indices(facts, len(messages))
 
     # Coverage sweep: the turns no fact cites get one more
     # reading, on their own. Before the judge so the sweep's facts are graded
@@ -648,6 +659,7 @@ async def extract_from_messages(
             max_turns=int(settings.memory_extract_coverage_sweep_max_turns),
             gate_reason=coverage_sweep_reason,
             client=client,
+            strict_source_indices=strict_source_indices,
         )
         if _cs_result is not None:
             accumulated = _merge_llm_results(accumulated, _cs_result)

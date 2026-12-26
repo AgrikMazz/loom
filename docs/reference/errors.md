@@ -1822,6 +1822,10 @@ Raised in `server/knowledge/app/sources.py`.
 
 Raised in `server/knowledge/app/assigned_sources.py`.
 
+#### `STRICT_SOURCE_INDICES_REQUIRES_FACTS`
+
+Raised in `server/memory/app/extract/handler.py`.
+
 #### `SUBSTRING_NOT_FOUND`
 
 Raised in `server/memory/app/profile.py`, `server/memory/app/working_memory.py`.

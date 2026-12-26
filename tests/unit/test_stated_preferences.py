@@ -53,6 +53,7 @@ def test_a_taste_no_fact_carries_becomes_its_own_row() -> None:
     assert new[0].value.startswith("User likes hotels with unique features")
     assert new[0].tags == ["preference"]
     assert new[0].source_message_indices == [2]
+    assert new[0].source_indices_repaired
 
 
 def test_a_taste_a_fact_already_carries_is_not_duplicated() -> None:

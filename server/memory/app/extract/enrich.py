@@ -24,7 +24,11 @@ def _recover_preferences(
 
     def _make(key: str, value: str, idx: int) -> ExtractedFact:
         return ExtractedFact(
-            memory_key=key, value=value, tags=["preference"], source_message_indices=[idx]
+            memory_key=key,
+            value=value,
+            tags=["preference"],
+            source_message_indices=[idx],
+            source_indices_repaired=True,
         )
 
     return list(recover_stated_preferences(facts, messages, _make))
@@ -52,7 +56,9 @@ def _recover_age(
     stamps = [_message_stamp(m) for m in messages]
 
     def _row(key: str, value: str, idx: int) -> ExtractedFact:
-        return ExtractedFact(memory_key=key, value=value, source_message_indices=[idx])
+        return ExtractedFact(
+            memory_key=key, value=value, source_message_indices=[idx], source_indices_repaired=True
+        )
 
     return list(recover_stated_age(facts, messages, lambda i: stamps[i][:10], _row))
 
@@ -67,7 +73,9 @@ def _recover_specifics(
     from server.memory.domain.extraction_specifics import recover_dropped_specifics
 
     def _row(key: str, value: str, idx: int) -> ExtractedFact:
-        return ExtractedFact(memory_key=key, value=value, source_message_indices=[idx])
+        return ExtractedFact(
+            memory_key=key, value=value, source_message_indices=[idx], source_indices_repaired=True
+        )
 
     return list(recover_dropped_specifics(facts, messages, make_event=_row, make_cost=_row))
 
@@ -82,7 +90,13 @@ def _repair(
     a coding session, whose assistant-cited facts keep their speaker."""
     if not messages:
         return facts
-    return repair_citations(facts, messages, keep_speaker=keep_speaker)
+    repaired = repair_citations(facts, messages, keep_speaker=keep_speaker)
+    return [
+        replace(after, source_indices_repaired=True)
+        if before.source_message_indices != after.source_message_indices
+        else after
+        for before, after in zip(facts, repaired, strict=True)
+    ]
 
 
 def _apply_code_facets(

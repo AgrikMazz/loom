@@ -343,11 +343,14 @@ async def _set_record_from_messages(
     # the stored row. A restatement of the stored value keeps its evidence.
     written = [r for r in results if r.conflict_verdict not in REFUSED]
     evidence_ids = await evidence_task
+    grounding_counts = {"cited": 0, "lexical": 0, "window": 0}
     try:
         belief_source_links = await _link_written_memories_to_evidence(
             input,
             [r.memory_key for r in written],
             evidence_ids,
+            evidence_scope_by_memory_key={r.memory_key: "none" for r in written},
+            grounding_counts=grounding_counts,
         )
     except Exception as e:  # noqa: BLE001 — a projection; the write stands
         log.warning("memory_belief_sources link failed (non-fatal): %s", e)
@@ -387,6 +390,9 @@ async def _set_record_from_messages(
                 },
             )
     _account_build(llm.tokens_in, llm.tokens_out, len(written), len(msgs))
+    from server.observability.metrics import record_extraction_grounding
+
+    record_extraction_grounding(grounding_counts)
     return MemorySetFromMessagesOutput(
         written=[r.model_copy() for r in written],
         refused=[*forgotten, *refused_facts(results)],
@@ -399,6 +405,9 @@ async def _set_record_from_messages(
         evidence_ids=evidence_ids,
         belief_source_links=belief_source_links,
         stubbed_fields=stubbed_fields,
+        cited=grounding_counts["cited"],
+        lexical=grounding_counts["lexical"],
+        window=grounding_counts["window"],
         dropped_private=int(private),
         value_updates_linked=last_value_updates_linked.get(),
         degraded=_degradations.current(),
@@ -459,6 +468,8 @@ async def _project_extraction(
     msgs: list[dict[str, Any]],
     state: Any,
     evidence_ids: list[str],
+    *,
+    grounding_counts: dict[str, int] | None = None,
 ) -> int:
     """The projections of a pipeline write — evidence links, verbatim chunks,
     the session summary, user corrections — run together; returns the belief-source
@@ -507,6 +518,7 @@ async def _project_extraction(
                         evidence_refs_by_memory_key=evidence_refs_by_memory_key,
                         evidence_scope_by_memory_key=evidence_scope_by_memory_key,
                         known_links=[(k, mid) for k, mid, _ in state.adopted_links],
+                        grounding_counts=grounding_counts,
                     )
                     or 0
                 )
@@ -729,6 +741,21 @@ async def _without_capture_review(
     return input.model_copy(update={"proposed": False, "expire_offered_before": None}), dropped
 
 
+async def _project_with_grounding(
+    input: MemorySetFromMessagesInput,
+    msgs: list[dict[str, Any]],
+    state: Any,
+    evidence_ids: list[str],
+) -> tuple[int, dict[str, int]]:
+    """The successful link writes are the response's counts and the metric's counts."""
+    from server.observability.metrics import record_extraction_grounding
+
+    counts = {"cited": 0, "lexical": 0, "window": 0}
+    await _project_extraction(input, msgs, state, evidence_ids, grounding_counts=counts)
+    record_extraction_grounding(counts)
+    return sum(counts.values()), counts
+
+
 async def _set_from_messages(
     input: MemorySetFromMessagesInput,
     rule_agent: str,
@@ -756,6 +783,14 @@ async def _set_from_messages(
         input.model_dump(),
         transcript_content(input.model_dump()),
     )
+    if input.strict_source_indices and input.record_schema is not None:
+        raise HTTPException(
+            status_code=400,
+            detail={
+                "code": "STRICT_SOURCE_INDICES_REQUIRES_FACTS",
+                "message": "strict_source_indices applies to fact extraction, not record_schema",
+            },
+        )
     if input.defer:
         return await _enqueue_deferred(input, rule_agent)
     if _deferred_by_allowlist(input):
@@ -861,7 +896,9 @@ async def _set_from_messages(
         )
     evidence_ids = await evidence_task
     _ing_clock.mark("evidence_write")  # only what the pipeline did not cover
-    belief_source_links = await _project_extraction(input, msgs, state, evidence_ids)
+    belief_source_links, grounding_counts = await _project_with_grounding(
+        input, msgs, state, evidence_ids
+    )
     _ing_clock.mark("projections")
 
     _ing_clock.finish()
@@ -893,6 +930,9 @@ async def _set_from_messages(
         ontology_warnings=write_notes.warning_texts(state.ontology_notes),
         evidence_ids=evidence_ids,
         belief_source_links=belief_source_links,
+        cited=grounding_counts["cited"],
+        lexical=grounding_counts["lexical"],
+        window=grounding_counts["window"],
         pipeline_errors=list(state.errors),
         value_updates_linked=last_value_updates_linked.get(),
         stage_ms={**dict(state.stage_ms), **dict(_ing_work.get("stage_ms", {}))},
@@ -960,6 +1000,7 @@ def _extract_request_pins(input: Any) -> dict[str, Any]:
     declared = bool(getattr(input, "count_user_corrections", False))
     return {
         "coverage_sweep": getattr(input, "coverage_sweep", None),
+        "strict_source_indices": input.strict_source_indices,
         "llm_cache": getattr(input, "llm_cache", None),
         # What the session's Loom calls carried, clipped.
         "session_values": [

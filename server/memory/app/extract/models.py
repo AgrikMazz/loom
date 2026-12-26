@@ -34,6 +34,10 @@ class ExtractedFact:
     # Zero-based indices into current_messages that support this fact, so
     # each memory links to its specific evidence rows, not all of them.
     source_message_indices: list[int] = field(default_factory=list)
+    # The raw reply had absent, empty or non-integer indices, before coercion.
+    source_indices_invalid: bool = False
+    # Server-selected citations remain lexical support, not model citations.
+    source_indices_repaired: bool = False
     # "CORRECT" / "UNCERTAIN" / "WRONG" / "" (judge skipped). WRONG is
     # dropped before bulk-write; UNCERTAIN survives, flagged for review.
     judge_verdict: str = ""

@@ -88,9 +88,16 @@ def _wire(
     async def _cold(org: str, ns: str, **_: Any) -> None:
         return None  # the vocabulary unread: no notes, no fold
 
+    link_stage = log.stage("link", result=3)
+
+    async def _links(*args: Any, grounding_counts: dict[str, int], **kwargs: Any) -> int:
+        linked = await link_stage(*args, **kwargs)
+        grounding_counts["cited"] = linked
+        return linked
+
     monkeypatch.setattr(mx, "_write_source_evidence", _no_evidence)
     monkeypatch.setattr(pipe, "run_pipeline", _pipeline)
-    monkeypatch.setattr(mx, "_link_written_memories_to_evidence", log.stage("link", result=3))
+    monkeypatch.setattr(mx, "_link_written_memories_to_evidence", _links)
     monkeypatch.setattr(mx, "write_memory_chunks", log.stage("chunks", raises=chunks_raise))
     monkeypatch.setattr(mx, "_write_session_summary", log.stage("summary", raises=summary_raises))
     monkeypatch.setattr(mx, "record_input_projection_failure", _failure)
@@ -117,6 +124,7 @@ async def test_committed_extraction_precedes_overlapping_projections(
     assert _overlap(log.spans["link"], log.spans["chunks"])
     assert _overlap(log.spans["chunks"], log.spans["summary"])
     assert out.belief_source_links == 3
+    assert (out.cited, out.lexical, out.window) == (3, 0, 0)
     assert [w.memory_key for w in out.written] == ["home"]
     assert log.failures == []
 

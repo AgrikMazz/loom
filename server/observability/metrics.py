@@ -80,6 +80,7 @@ _process_refusals: Any = None
 _egress_refused: Any = None
 _memory_build_tokens: Any = None
 _memory_extraction_yield: Any = None
+_memory_extraction_grounding: Any = None
 _extract_cost_per_row: Any = None
 _memory_drops: Any = None
 _memory_protected: Any = None
@@ -1449,6 +1450,12 @@ def _init_run_instruments(meter: Any) -> None:
 def _init_build_cost_instruments(meter: Any) -> None:
     """The build-side cost instruments."""
     global _memory_build_tokens, _memory_extraction_yield, _extract_cost_per_row
+    global _memory_extraction_grounding
+    _memory_extraction_grounding = meter.create_counter(
+        name="loom.memory.extraction.grounding",
+        description="Written evidence links by grounding scope (cited, lexical, window)",
+        unit="1",
+    )
     # --- Build-side cost --------------------------------
     # What it costs to BUILD memory, separately from what it costs to
     # read it. `loom.memory.build.tokens{stage,direction}` is the raw
@@ -4652,6 +4659,19 @@ def messages_bucket(messages: int) -> str:
     0 | 1 | 2-5 | 6-20 | 21-100 | 101+."""
     n = max(0, int(messages))
     return next((label for top, label in MESSAGES_BUCKETS if n <= top), MESSAGES_BUCKET_OVER)
+
+
+@public_only
+def record_extraction_grounding(counts: dict[str, int]) -> None:
+    """Count only links whose write completed; metrics never fail extraction."""
+    if _memory_extraction_grounding is None:
+        return
+    try:
+        for scope in ("cited", "lexical", "window"):
+            if n := counts.get(scope, 0):
+                _memory_extraction_grounding.add(n, attributes={"scope": scope})
+    except Exception:  # noqa: BLE001 — telemetry must never fail the caller
+        pass
 
 
 @public_only

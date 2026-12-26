@@ -216,6 +216,8 @@ class ContextClient:
         top_k: int = 5,
         mode: str = "task",
         startup_pins_only: bool = False,
+        memory_bodies: Literal["full", "source"] = "full",
+        source_span_chars: int = 0,
         include_knowledge: bool = False,
         include_conversations: bool = False,
         include_chunks: bool = False,
@@ -253,6 +255,10 @@ class ContextClient:
           startup_pins_only: in a startup pack without a query, load only pins
             in memories and private notes. Use only_sections to leave out
             other sections. Raises LoomError if the server ignored the filter.
+          memory_bodies: "full" keeps facts; "source" serves linked source passages
+            within the memories section budget, with evidence drill-down calls.
+          source_span_chars: character size of source capsules; 0 keeps whole passages
+            subject to the section budget.
           include_knowledge / include_conversations / include_chunks:
             opt-in sections beyond the always-on core.
           block_order: override section placement; unlisted sections keep
@@ -310,6 +316,10 @@ class ContextClient:
         )
         if only_sections:
             payload["only_sections"] = list(only_sections)
+        if memory_bodies != "full":
+            payload["memory_bodies"] = memory_bodies
+        if source_span_chars:
+            payload["source_span_chars"] = source_span_chars
         if section_token_budgets:
             payload["section_token_budgets"] = dict(section_token_budgets)
         if block_order:

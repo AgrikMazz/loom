@@ -3243,6 +3243,7 @@ Run LLM extraction on `messages` and write the extracted facts.
 | `served_keys` | `list[str]` | *(computed)* | The memory keys the session was served, first served first, which the corrections call sees when count_user_corrections is true; default none. |
 | `max_tokens` | `int` | `4096` | Ceiling on the extraction call; default gives headroom for ~40+ facts. |
 | `judge_extraction` | `bool` | `False` | Optional second-pass extractor judge (adds an LLM call); off by default. |
+| `strict_source_indices` | `bool` | `False` | Refuse fact extraction when a model fact lacks valid source message indices; default false allows evidence fallback. |
 | `record_schema` | `dict[str, str \| list[str]] \| None` | `None` | Typed extraction. |
 | `memory_key` | `str \| None` | `None` | required iff record_schema is set |
 | `observation_date` | `str` | `''` | ISO YYYY-MM-DD anchor for relative time references ("yesterday", "last week"). |
@@ -3267,6 +3268,9 @@ Run LLM extraction on `messages` and write the extracted facts.
 | `proposed` | `list[str]` | The keys among `written` stored as a proposal, in order: where the namespace requires independent review, a new fact from a writer who is not a person is served once an admin accepts it; with `proposed` in a namespace that is the caller's… |
 | `tokens_in` | `int` | Prompt tokens of the extraction LLM calls. |
 | `tokens_out` | `int` | Completion tokens of the extraction LLM calls. |
+| `cited` | `int` | Successfully written evidence links by how the supporting turns were selected. |
+| `lexical` | `int` |  |
+| `window` | `int` |  |
 | `llm_provider` | `str` | The LLM provider that ran the extraction; '' when deferred. |
 | `llm_model` | `str` | The model that ran the extraction; '' when deferred. |
 | `segments` | `int` | Extraction calls made: 1, or the number of topic segments. |

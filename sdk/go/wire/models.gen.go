@@ -6502,6 +6502,8 @@ type ContextPackInput struct {
 	ProcedureExploreRate Optional[float64] `json:"procedure_explore_rate,omitempty"`
 	TokenBudget          *int64            `json:"token_budget,omitempty"`
 	TopK                 *int64            `json:"top_k,omitempty"`
+	MemoryBodies         *string           `json:"memory_bodies,omitempty"`
+	SourceSpanChars      *int64            `json:"source_span_chars,omitempty"`
 	ExcludeKeys          *[]string         `json:"exclude_keys,omitempty"`
 	ReadScope            *string           `json:"read_scope,omitempty"`
 	NamespaceScope       Optional[string]  `json:"namespace_scope,omitempty"`
@@ -21387,6 +21389,7 @@ type MemorySetFromMessagesInput struct {
 	ServedKeys             *[]string                            `json:"served_keys,omitempty"`
 	MaxTokens              *int64                               `json:"max_tokens,omitempty"`
 	JudgeExtraction        *bool                                `json:"judge_extraction,omitempty"`
+	StrictSourceIndices    *bool                                `json:"strict_source_indices,omitempty"`
 	RecordSchema           Optional[map[string]json.RawMessage] `json:"record_schema,omitempty"`
 	MemoryKey              Optional[string]                     `json:"memory_key,omitempty"`
 	ObservationDate        *string                              `json:"observation_date,omitempty"`
@@ -21416,6 +21419,9 @@ type MemorySetFromMessagesOutput struct {
 	Proposed              *[]string           `json:"proposed,omitempty"`
 	TokensIn              *int64              `json:"tokens_in,omitempty"`
 	TokensOut             *int64              `json:"tokens_out,omitempty"`
+	Cited                 *int64              `json:"cited,omitempty"`
+	Lexical               *int64              `json:"lexical,omitempty"`
+	Window                *int64              `json:"window,omitempty"`
 	LLMProvider           *string             `json:"llm_provider,omitempty"`
 	LLMModel              *string             `json:"llm_model,omitempty"`
 	Segments              *int64              `json:"segments,omitempty"`

@@ -420,6 +420,7 @@ async def _step_llm_extract(
             custom_instructions=state.extraction_instructions,
             operator_policy=state.operator_policy,
             judge=judge_enabled,
+            strict_source_indices=state.strict_source_indices,
             namespace_categories=state.namespace_categories or None,
             types_block=types_block,
             types_input=types_input,
@@ -512,6 +513,7 @@ async def _step_llm_extract(
             "entity_types": dict(getattr(f, "entity_types", None) or {}),
             "linked_keys": list(f.linked_keys or []),
             "source_message_indices": list(f.source_message_indices or []),
+            "source_indices_repaired": f.source_indices_repaired,
             "relations": [list(r) for r in (f.relations or [])],
             "key_from_relation": bool(getattr(f, "key_from_relation", False)),
             # Per-occurrence derived operands carried to loom.derived_facts.

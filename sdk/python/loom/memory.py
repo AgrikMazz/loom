@@ -2928,6 +2928,7 @@ class MemoryClient:
         record_schema: dict[str, str | builtins.list[str]] | None = None,
         memory_key: str | None = None,
         judge_extraction: bool = False,
+        strict_source_indices: bool = False,
         defer: bool | None = None,
     ) -> MemorySetFromMessagesOutput:
         """Extract memorable facts from a raw conversation and save them.
@@ -2941,6 +2942,9 @@ class MemoryClient:
         Without `record_schema` the LLM decides what is worth saving, as
         free-form facts under generated keys: for callers that cannot decide
         inline what to save. For pre-decided memories use `set(...)`.
+
+        `strict_source_indices=True` rejects model facts without valid message
+        citations before writing memories. It applies only without `record_schema`.
 
         With `record_schema` it extracts ONE record into `memory_key`
         (required): a dict of field name → "string" | "number" | "integer" |
@@ -2980,6 +2984,8 @@ class MemoryClient:
             payload["defer"] = defer
         if judge_extraction:
             payload["judge_extraction"] = True
+        if strict_source_indices:
+            payload["strict_source_indices"] = True
         if extra_tags:
             payload["extra_tags"] = list(extra_tags)
         if valid_at is not None:

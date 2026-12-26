@@ -180,6 +180,17 @@ async def test_set_from_messages_sends_defer_only_when_given(agent: Agent) -> No
     assert t.last("/v1/memory.set_from_messages")["defer"] is True
 
 
+async def test_set_from_messages_sends_strict_citations_only_when_requested(agent: Agent) -> None:
+    t: Any = agent.transport
+    turns = [{"role": "user", "content": "Deploy on Tuesdays only."}]
+    await agent.memory.set_from_messages(turns)
+    plain = t.last("/v1/memory.set_from_messages")
+    await agent.memory.set_from_messages(turns, strict_source_indices=True)
+    strict = t.last("/v1/memory.set_from_messages")
+    assert strict == {**plain, "strict_source_indices": True}
+    assert "strict_source_indices" not in plain
+
+
 async def test_verify_sends_the_hash_it_is_given(agent: Agent) -> None:
     t: Any = agent.transport
     await agent.memory.verify(memory_id="m1", if_match_sha256="abc")

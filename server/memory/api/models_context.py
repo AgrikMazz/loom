@@ -72,6 +72,20 @@ class ContextPackInput(_Identity, ReplyChars, PerItemInput, AudienceInput):
     # How many hits each search-backed section asks for (procedures and the stack's
     # knowledge layer cap it at 5).
     top_k: int = Field(default=5, ge=1, le=20)
+    memory_bodies: Literal["full", "source"] = Field(
+        default="full",
+        description="Memory text: full facts or source passages.",
+    )
+    source_span_chars: int = Field(
+        default=0,
+        ge=0,
+        le=20000,
+        description=(
+            "Source passage capsule size in characters; 0 keeps the whole passage, "
+            "subject to the section budget."
+        ),
+        json_schema_extra=MCP_HIDDEN,
+    )
     # Memory keys the caller already holds, for a pack with a `query`: the search behind the
     # memories and decisions sections drops them before it cuts its `top_k` hits, so the
     # next hits take their places.

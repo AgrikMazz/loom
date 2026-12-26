@@ -5437,6 +5437,10 @@ export interface ContextPackInput {
   procedure_explore_rate?: number | null;
   token_budget?: number;
   top_k?: number;
+  /** Memory text: full facts or source passages. */
+  memory_bodies?: "full" | "source";
+  /** Source passage capsule size in characters; 0 keeps the whole passage, subject to the section budget. */
+  source_span_chars?: number;
   exclude_keys?: string[];
   read_scope?: "namespace" | "own_user" | "own_session";
   /** 'taken_up': the memories recalled for `query` come with a `taken_up_memories` section, the matching accepted memories of the first three namespaces the caller t */
@@ -23581,6 +23585,8 @@ export interface MemorySetFromMessagesInput {
   served_keys?: string[];
   max_tokens?: number;
   judge_extraction?: boolean;
+  /** Refuse fact extraction when a model fact lacks valid source message indices; default false allows evidence fallback. */
+  strict_source_indices?: boolean;
   record_schema?: Record<string, string | string[]> | null;
   memory_key?: string | null;
   observation_date?: string;
@@ -23610,6 +23616,9 @@ export interface MemorySetFromMessagesOutput {
   proposed?: string[];
   tokens_in?: number;
   tokens_out?: number;
+  cited?: number;
+  lexical?: number;
+  window?: number;
   llm_provider?: string;
   llm_model?: string;
   segments?: number;

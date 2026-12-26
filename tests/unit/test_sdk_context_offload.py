@@ -83,6 +83,17 @@ def test_fetch_posts_pattern_and_types_the_slice() -> None:
     assert str(out) == "12: FAILED x" and out.next_offset == -1
 
 
+def test_pack_sends_source_options_only_when_set() -> None:
+    ag = _Agent()
+    client = ContextClient(ag)
+    asyncio.run(client.pack("deployment", memory_bodies="source", source_span_chars=300))
+    asyncio.run(client.pack("deployment"))
+    (op, sourced), (_, plain) = ag.transport.calls
+    assert op == "/v1/context.pack"
+    assert sourced == {**plain, "memory_bodies": "source", "source_span_chars": 300}
+    assert "memory_bodies" not in plain and "source_span_chars" not in plain
+
+
 def test_pack_sends_namespace_scope_only_when_set() -> None:
     """Fails when the helper drops the scope, or sends the field for a caller that did
     not ask: a server one release behind names an unknown field in `ignored_args`."""

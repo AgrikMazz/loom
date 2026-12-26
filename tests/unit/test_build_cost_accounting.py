@@ -48,6 +48,19 @@ def test_record_extraction_build_splits_direction_and_computes_yield(
     metrics.record_extraction_build(tokens_in=1, tokens_out=1, written=1)
 
 
+def test_extraction_grounding_counts_only_public_scope_labels(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from server.observability import metrics
+
+    counter = _Instr()
+    monkeypatch.setattr(metrics, "_memory_extraction_grounding", counter)
+    metrics.record_extraction_grounding({"cited": 2, "lexical": 1, "window": 0, "secret": 9})
+    assert counter.adds == [(2, {"scope": "cited"}), (1, {"scope": "lexical"})]
+    monkeypatch.setattr(metrics, "_memory_extraction_grounding", None)
+    metrics.record_extraction_grounding({"cited": 1})
+
+
 def test_handler_accounts_build_on_the_way_out(monkeypatch: pytest.MonkeyPatch) -> None:
     from server.memory.app.extract import handler as h
     from server.observability import metrics

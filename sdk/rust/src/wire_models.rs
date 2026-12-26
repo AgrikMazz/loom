@@ -6134,6 +6134,15 @@ pub struct ContextPackOutput {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[non_exhaustive]
+pub enum ContextPackInputMemoryBodies {
+    #[serde(rename = "full")]
+    Full,
+    #[serde(rename = "source")]
+    Source,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub enum ContextPackInputReadScope {
     #[serde(rename = "namespace")]
     Namespace,
@@ -6315,6 +6324,18 @@ pub struct ContextPackInput {
         skip_serializing_if = "Option::is_none",
         deserialize_with = "present_value"
     )]
+    pub memory_bodies: Option<ContextPackInputMemoryBodies>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "present_value"
+    )]
+    pub source_span_chars: Option<Integer>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "present_value"
+    )]
     pub exclude_keys: Option<Vec<String>>,
     #[serde(
         default,
@@ -6482,6 +6503,8 @@ impl ContextPackInput {
             procedure_explore_rate: None,
             token_budget: None,
             top_k: None,
+            memory_bodies: None,
+            source_span_chars: None,
             exclude_keys: None,
             read_scope: None,
             namespace_scope: None,
@@ -6571,6 +6594,14 @@ impl ContextPackInput {
     }
     pub fn top_k(mut self, top_k: impl Into<Integer>) -> Self {
         self.top_k = Some(top_k.into());
+        self
+    }
+    pub fn memory_bodies(mut self, memory_bodies: ContextPackInputMemoryBodies) -> Self {
+        self.memory_bodies = Some(memory_bodies);
+        self
+    }
+    pub fn source_span_chars(mut self, source_span_chars: impl Into<Integer>) -> Self {
+        self.source_span_chars = Some(source_span_chars.into());
         self
     }
     pub fn exclude_keys(
@@ -120335,6 +120366,12 @@ pub struct MemorySetFromMessagesOutput {
     pub tokens_in: Integer,
     #[serde(default = "default_memory_set_from_messages_output_tokens_out")]
     pub tokens_out: Integer,
+    #[serde(default = "default_memory_set_from_messages_output_cited")]
+    pub cited: Integer,
+    #[serde(default = "default_memory_set_from_messages_output_lexical")]
+    pub lexical: Integer,
+    #[serde(default = "default_memory_set_from_messages_output_window")]
+    pub window: Integer,
     #[serde(default = "default_memory_set_from_messages_output_llm_provider")]
     pub llm_provider: String,
     #[serde(default = "default_memory_set_from_messages_output_llm_model")]
@@ -120620,6 +120657,12 @@ pub struct MemorySetFromMessagesInput {
     #[serde(
         default,
         skip_serializing_if = "Option::is_none",
+        deserialize_with = "present_value"
+    )]
+    pub strict_source_indices: Option<bool>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
         deserialize_with = "present_nullable"
     )]
     pub record_schema: Option<
@@ -120729,6 +120772,7 @@ impl MemorySetFromMessagesInput {
             served_keys: None,
             max_tokens: None,
             judge_extraction: None,
+            strict_source_indices: None,
             record_schema: None,
             memory_key: None,
             observation_date: None,
@@ -120819,6 +120863,10 @@ impl MemorySetFromMessagesInput {
     }
     pub fn judge_extraction(mut self, judge_extraction: bool) -> Self {
         self.judge_extraction = Some(judge_extraction);
+        self
+    }
+    pub fn strict_source_indices(mut self, strict_source_indices: bool) -> Self {
+        self.strict_source_indices = Some(strict_source_indices);
         self
     }
     pub fn record_schema(
@@ -182720,6 +182768,15 @@ fn default_memory_set_from_messages_output_tokens_in() -> Integer {
     serde_json::from_str("0").expect("schema default")
 }
 fn default_memory_set_from_messages_output_tokens_out() -> Integer {
+    serde_json::from_str("0").expect("schema default")
+}
+fn default_memory_set_from_messages_output_cited() -> Integer {
+    serde_json::from_str("0").expect("schema default")
+}
+fn default_memory_set_from_messages_output_lexical() -> Integer {
+    serde_json::from_str("0").expect("schema default")
+}
+fn default_memory_set_from_messages_output_window() -> Integer {
     serde_json::from_str("0").expect("schema default")
 }
 fn default_memory_set_from_messages_output_llm_provider() -> String {

@@ -76,6 +76,7 @@ def _parse_fact_list(
     text: str,
     *,
     discards: list[str] | None = None,
+    source_message_count: int | None = None,
 ) -> list[ExtractedFact]:
     """The LLM may wrap JSON in markdown fences or add a preamble — strip
     those defensively before parsing.
@@ -236,6 +237,16 @@ def _parse_fact_list(
                 entity_types=entity_types,
                 linked_keys=linked_keys,
                 source_message_indices=source_message_indices,
+                source_indices_invalid=(
+                    not isinstance(raw_sources, list)
+                    or not raw_sources
+                    or any(
+                        type(i) is not int
+                        or i < 0
+                        or (source_message_count is not None and i >= source_message_count)
+                        for i in raw_sources
+                    )
+                ),
                 relations=list(relations.values()),
                 derived=derived,
                 temporal_anchor=temporal_anchor,
@@ -261,6 +272,20 @@ def _parse_fact_list(
 _PROPOSED_STAGE = re.compile(
     r"\s*proposed\b(?P<sep>[\s:,;(—–-]*)(?P<tail>.*)", re.IGNORECASE | re.DOTALL
 )
+
+
+def validate_source_indices(facts: list[ExtractedFact], message_count: int) -> None:
+    """Validate model citations before coercion or server repair can hide a bad index."""
+    for fact in facts:
+        if (
+            fact.source_indices_invalid
+            or not fact.source_message_indices
+            or any(not 0 <= i < message_count for i in fact.source_message_indices)
+        ):
+            raise ExtractionError(
+                "source_message_indices must be a non-empty list of integer indices "
+                f"between 0 and {message_count - 1} on every extracted fact"
+            )
 
 
 def _parse_stage(raw_stage: object, value: str) -> tuple[str, str]:

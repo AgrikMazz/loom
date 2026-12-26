@@ -1485,6 +1485,11 @@ module ClickHouse
       CODE = "SOURCE_WORKER_SELF_ASSIGNED"
     end
 
+    # `STRICT_SOURCE_INDICES_REQUIRES_FACTS`: Server code
+    class StrictSourceIndicesRequiresFacts < Error
+      CODE = "STRICT_SOURCE_INDICES_REQUIRES_FACTS"
+    end
+
     # `SUBSTRING_NOT_FOUND`: Server code
     class SubstringNotFound < Error
       CODE = "SUBSTRING_NOT_FOUND"
@@ -1968,6 +1973,7 @@ module ClickHouse
       "SOURCE_WORKER_NAMESPACE_SHARED" => SourceWorkerNamespaceShared,
       "SOURCE_WORKER_OWNED" => SourceWorkerOwned,
       "SOURCE_WORKER_SELF_ASSIGNED" => SourceWorkerSelfAssigned,
+      "STRICT_SOURCE_INDICES_REQUIRES_FACTS" => StrictSourceIndicesRequiresFacts,
       "SUBSTRING_NOT_FOUND" => SubstringNotFound,
       "TASK_ALREADY_CLAIMED" => TaskAlreadyClaimed,
       "TASK_FENCE_STALE" => TaskFenceStale,

@@ -361,6 +361,16 @@ blocks (`session_id` `-`, `run_id` `-`). A plugin's "where was I" note
 `session:*` notes are left out. Section order, budgets and the other `context.*` ops are
 in [unified search](../unified-search.md).
 
+### Source passages in a pack
+
+Set `memory_bodies="source"` to serve the original passage linked to a recalled memory
+instead of its extracted fact. This applies to query-based packs and startup recall.
+`source_span_chars` bounds a capsule around the supporting span, up to 20,000 characters;
+0 requests the whole passage. Passages and their `memory.evidence` drill-down calls share
+the memories section's token budget. Where no accessible passage is available, the fact
+stays. A passage shared by several hits is printed once. The default `memory_bodies="full"`
+serves facts.
+
 ## Settings
 
 | Setting                         | Effect                                                                                                                                                      |

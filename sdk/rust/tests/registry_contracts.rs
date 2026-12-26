@@ -2133,6 +2133,21 @@ fn memory_set_from_messages() {
         "memory.set_from_messages:tokens_out"
     );
     assert_eq!(
+        encoded["cited"],
+        serde_json::from_str::<serde_json::Value>("0").unwrap(),
+        "memory.set_from_messages:cited"
+    );
+    assert_eq!(
+        encoded["lexical"],
+        serde_json::from_str::<serde_json::Value>("0").unwrap(),
+        "memory.set_from_messages:lexical"
+    );
+    assert_eq!(
+        encoded["window"],
+        serde_json::from_str::<serde_json::Value>("0").unwrap(),
+        "memory.set_from_messages:window"
+    );
+    assert_eq!(
         encoded["llm_provider"],
         serde_json::from_str::<serde_json::Value>("\"\"").unwrap(),
         "memory.set_from_messages:llm_provider"

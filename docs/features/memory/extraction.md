@@ -50,6 +50,19 @@ flowchart LR
 3. The handler then links each memory to its evidence, drafts a session digest and
    projects entities.
 
+For fact extraction, `strict_source_indices=true` requires every model fact to cite a
+non-empty list of integer indices into the submitted messages. Missing, malformed or
+out-of-range citations fail extraction with `502 EXTRACTION_FAILED` before facts are
+written. Validation runs before citation repair and evidence fallback. The default is
+false. This option does not apply to typed records (`record_schema`); combining them
+returns `400 STRICT_SOURCE_INDICES_REQUIRES_FACTS`.
+
+The response counts successfully written evidence links as `cited`, `lexical` and
+`window`. A server-repaired citation counts as lexical support. A fact can have several
+links, so these are link counts, not fact counts. Deferred responses have zero counts
+because no links have been written yet. The metric `loom.memory.extraction.grounding` records the same counts by
+`scope`, without message text or identity labels.
+
 A session handed off in several calls keeps one digest. Each call builds it from the
 keys of the session's stored digest, each read again under the session's identity, and
 then from the rows the call wrote, to the same caps of six facts and

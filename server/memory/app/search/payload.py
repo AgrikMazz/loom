@@ -830,7 +830,15 @@ async def _expand_source_bodies(
     span_chars = int(getattr(input, "source_span_chars", 0) or 0)
     for h in order:
         passage = passages.get(memory_name(h, input.namespace))
-        if passage is None or passage.evidence_id in served:
+        if passage is None:
+            continue
+        if getattr(input, "_context_pack_block_tokens", 0) and not getattr(
+            h, "_record_parent", None
+        ):
+            h._source_evidence_read = _get_call(h, input).replace(
+                "memory.get(", "memory.evidence(", 1
+            )
+        if passage.evidence_id in served:
             continue
         text = passage.text
         # A capsule around the span the fact came from, when the caller asked for one and the

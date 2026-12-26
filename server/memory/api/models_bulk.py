@@ -311,6 +311,14 @@ class MemorySetFromMessagesInput(_Identity, PerItemInput, AudienceInput):
     max_tokens: int = Field(default=4096, ge=128, le=8192, json_schema_extra=MCP_HIDDEN)
     # Optional second-pass extractor judge (adds an LLM call); off by default.
     judge_extraction: bool = Field(default=False, json_schema_extra=MCP_HIDDEN)
+    strict_source_indices: bool = Field(
+        default=False,
+        description=(
+            "Refuse fact extraction when a model fact lacks valid source message indices; "
+            "default false allows evidence fallback."
+        ),
+        json_schema_extra=MCP_HIDDEN,
+    )
     # Typed extraction. When set, the extractor produces ONE record matching the
     # schema instead of free-form facts. Each field spec is either a type name
     # ("string"|"number"|"integer"|"boolean") or a list of strings (enum — the
@@ -439,6 +447,10 @@ class MemorySetFromMessagesOutput(AudienceEcho):
     tokens_in: int = 0
     # Completion tokens of the extraction LLM calls.
     tokens_out: int = 0
+    # Successfully written evidence links by how the supporting turns were selected.
+    cited: int = 0
+    lexical: int = 0
+    window: int = 0
     # The LLM provider that ran the extraction; '' when deferred.
     llm_provider: str = ""
     # The model that ran the extraction; '' when deferred.

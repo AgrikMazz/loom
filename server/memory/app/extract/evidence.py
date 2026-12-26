@@ -151,6 +151,7 @@ async def _link_written_memories_to_evidence(
     evidence_refs_by_memory_key: dict[str, list[tuple[str, int, int]]] | None = None,
     evidence_scope_by_memory_key: dict[str, str] | None = None,
     known_links: Sequence[tuple[str, str]] = (),
+    grounding_counts: dict[str, int] | None = None,
 ) -> int:
     """Best-effort source links from written memories to evidence rows.
 
@@ -172,13 +173,14 @@ async def _link_written_memories_to_evidence(
     links += known_links
     from server.memory.app.evidence import link_belief_sources
 
-    if evidence_refs_by_memory_key:
+    if evidence_refs_by_memory_key or evidence_scope_by_memory_key is not None:
         # Scoped refs (cited by the extractor, or the lexical fallback) link one memory to the
         # one to three messages that support it. Only a memory with no refs at all links the
         # whole window, under its own support_type, so the share of window-scoped links is
         # readable from the table. The LLM often omits source indices, so without the lexical
         # fallback most links would be whole-window links with a (0,0) span.
         scope = evidence_scope_by_memory_key or {}
+        evidence_refs_by_memory_key = evidence_refs_by_memory_key or {}
         by_support: dict[str, list[tuple[str, str]]] = {}
         for memory_key, memory_id in links:
             refs = evidence_refs_by_memory_key.get(memory_key)
@@ -202,10 +204,18 @@ async def _link_written_memories_to_evidence(
                 support_type=support,
                 ch=ch,
             )
-            linked += sum(
+            n = sum(
                 len(evidence_refs_by_memory_key.get(memory_key) or evidence_ids)
                 for memory_key, _memory_id in scoped_links
             )
+            linked += n
+            if grounding_counts is not None:
+                kind = {
+                    SUPPORT_CITED: "cited",
+                    SUPPORT_LEXICAL: "lexical",
+                    SUPPORT_WINDOW: "window",
+                }[support]
+                grounding_counts[kind] = grounding_counts.get(kind, 0) + n
         return linked
 
     linked = 0
@@ -454,6 +464,10 @@ def _scoped_evidence_refs(
 
     refs = _evidence_refs_by_memory_key(msgs, facts, evidence_ids)
     scope: dict[str, str] = {key: SCOPE_CITED for key in refs}
+    for fact in facts:
+        key = str(fact.get("key") or fact.get("memory_key") or "").strip()
+        if key in refs and fact.get("source_indices_repaired"):
+            scope[key] = SCOPE_LEXICAL
     evidence_by_index = message_index_to_evidence_id(msgs, evidence_ids)
     if not evidence_by_index:
         return refs, scope

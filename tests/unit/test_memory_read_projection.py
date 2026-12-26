@@ -791,12 +791,10 @@ def test_ask_tags_ride_the_retrieval_leg_as_searchs_predicate() -> None:
     ) == {"bodies": "none"}
 
 
-def test_context_pack_pins_full_bodies() -> None:
-    import inspect
+def test_context_pack_defaults_to_full_bodies() -> None:
+    from server.memory.api.models_context import ContextPackInput
 
-    from server.memory.app import context_pack as context
-
-    assert 'bodies="full"' in inspect.getsource(context)
+    assert ContextPackInput(org="o", namespace="n", agent="a").memory_bodies == "full"
 
 
 @pytest.mark.asyncio

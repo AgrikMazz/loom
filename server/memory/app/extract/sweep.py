@@ -21,7 +21,7 @@ from server.memory.app.extract.coverage import (
 )
 from server.memory.app.extract.keys import _sanitize_key
 from server.memory.app.extract.models import ExtractedFact, ExtractionError
-from server.memory.app.extract.parse import _parse_fact_list
+from server.memory.app.extract.parse import _parse_fact_list, validate_source_indices
 from server.memory.app.extract.turns import _format_indexed_turns
 from server.memory.domain.extraction_policy import with_policy
 from server.observability import degradations
@@ -235,6 +235,7 @@ async def _coverage_sweep(
     gate_reason: str = "",
     client: Any | None = None,
     types_input: str = "",
+    strict_source_indices: bool = False,
 ) -> tuple[list[ExtractedFact], LLMResult | None, int]:
     """One more extraction call over the turns the first pass
     cited nowhere. With `memory_extract_coverage_sweep_batch_items` > 0 the listed items are
@@ -307,7 +308,7 @@ async def _coverage_sweep(
         if r is None:
             continue
         try:
-            swept.extend(_parse_fact_list(r.text, discards=[]))
+            swept.extend(_parse_fact_list(r.text, discards=[], source_message_count=len(messages)))
         except ExtractionError as e:
             log.warning("coverage sweep reply unparseable (non-fatal): %s", e)
         result = (
@@ -315,6 +316,8 @@ async def _coverage_sweep(
         )
     if result is None:
         return facts, None, 0
+    if strict_source_indices:
+        validate_source_indices(swept, len(messages))
     allowed = set(idxs) | set(sent_map)
     existing_keys = {f.memory_key for f in facts}
     added: list[ExtractedFact] = []

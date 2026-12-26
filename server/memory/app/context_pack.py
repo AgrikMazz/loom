@@ -66,7 +66,12 @@ from server.memory.api.models_kinds import KindState, kind_state
 from server.memory.api.models_lifecycle import MemoryStackInput
 from server.memory.api.models_procedure import ProcedureMatchInput
 from server.memory.api.models_profile import ProfileRenderInput
-from server.memory.api.models_search import MemorySearchInput, MemorySearchOutput
+from server.memory.api.models_search import (
+    SEARCH_BODY_BUDGET_MAX,
+    SEARCH_BODY_BUDGET_MIN,
+    MemorySearchInput,
+    MemorySearchOutput,
+)
 from server.memory.api.models_trust import QuoteOut
 from server.memory.api.models_working_memory import WorkingMemoryRenderInput
 from server.memory.app import private_notes
@@ -1099,6 +1104,33 @@ def _with_disputes(
     return whole, any(d.copied for d in listed), past
 
 
+async def _startup_source_bodies(input: ContextPackInput, hits: list[Any], tokens: int) -> None:
+    """Read startup passages through the same scoped evidence reader as a queried pack."""
+    if input.memory_bodies != "source":
+        return
+    from server.memory.app.search.payload import _expand_source_bodies
+
+    search = MemorySearchInput(
+        org=input.org,
+        namespace=input.namespace,
+        agent="*",
+        user_id=named(input.user_id),
+        session_id=_own_session(input),
+        read_scope=input.read_scope,
+        bodies="source",
+        query="",
+        source_span_chars=input.source_span_chars,
+        body_budget_tokens=min(SEARCH_BODY_BUDGET_MAX, max(SEARCH_BODY_BUDGET_MIN, tokens)),
+    )
+    search._context_pack_block_tokens = tokens
+    for hit in hits:
+        hit.namespace = input.namespace
+        hit._row_namespace = getattr(hit.row, "namespace", input.namespace)
+        hit.content_excerpt = memory_stage.decided_value(_value_text(hit.row.value))
+        hit.score_components = {}
+    await _expand_source_bodies(hits, search)
+
+
 async def _pack_startup_recall(st: _PackState) -> None:
     """Zero-query startup recall: at session start an agent wants cheap
     pins + recency, not a paid semantic search. Pull pinned memories first,
@@ -1188,10 +1220,20 @@ async def _pack_startup_recall(st: _PackState) -> None:
         )
         for h, flag, changed, t in zip(hits, flags, upstream, trust, strict=True)
     ]
+    await _startup_source_bodies(
+        input,
+        hits,
+        _section_budget(input, "memories", default_section_tokens.get("memories", 300)) // 4,
+    )
     evidence = [
         EvidenceItem(
             citation=f"memory:{input.namespace}/{r.memory_key}",
-            text=_code_now(h, flag or changed) + memory_stage.decided_value(_value_text(r.value)),
+            text=_code_now(h, flag or changed)
+            + (
+                h.content_excerpt
+                if input.memory_bodies == "source"
+                else memory_stage.decided_value(_value_text(r.value))
+            ),
             served_label=label,
             source="fact",
             group=_line_group(h, input.namespace),
@@ -1215,7 +1257,10 @@ async def _pack_startup_recall(st: _PackState) -> None:
             changed_in=session_change.changed_in(getattr(r, "tags", None)),
             discussion_labels=_gone_label(use_guidance),
             skip_if_unfit=is_hint_key(r.memory_key),
-            copied=_row_copied(r),
+            copied=_row_copied(r) or bool(getattr(h, "score_components", {}).get("source_body")),
+            after=(f"Evidence: {h._source_evidence_read}",)
+            if getattr(h, "_source_evidence_read", "")
+            else (),
         )
         for h, use_guidance, flag, changed, label in zip(
             hits, guidance, flags, upstream, labels, strict=True
@@ -2103,7 +2148,11 @@ def _prints_copied(row: Any, checks: Sequence[str]) -> bool:
     prints (`check_flags.check_lines`), whatever the row's class. A check line quotes a
     meeting's words and may suggest a glossary term that was copied, and the flag keeps no
     class for either; the pack fences whole sections, and escapes any marker a line holds."""
-    return _copied(row) or bool(checks)
+    return (
+        _copied(row)
+        or bool(checks)
+        or bool((getattr(row, "score_components", None) or {}).get("source_body"))
+    )
 
 
 def _any_copied(items: list[EvidenceItem]) -> bool:
@@ -2154,6 +2203,8 @@ def _hit_evidence(
         unconfirmed=served_label.unconfirmed_of(h),
     )
     checks = tuple(check_lines(getattr(h, "check_flags", None) or ()))
+    if evidence_read := getattr(h, "_source_evidence_read", ""):
+        checks += (f"Evidence: {evidence_read}",)
     return EvidenceItem(
         citation=_hit_citation(h, home),
         text=_code_now(h, event or label.startswith(served_label.UPSTREAM_MARK)) + served,
@@ -2351,7 +2402,13 @@ async def _pack_memories(st: _PackState) -> None:
         quality_filter=True,  # facts, not junk
         # The write-time clip whatever the namespace's retrieval defaults set; the pack
         # budgets tokens itself.
-        bodies="full",
+        bodies=input.memory_bodies,
+        source_span_chars=input.source_span_chars,
+        body_budget_tokens=(
+            min(SEARCH_BODY_BUDGET_MAX, max(SEARCH_BODY_BUDGET_MIN, int(_memories_token_budget)))
+            if input.memory_bodies == "source"
+            else 4000
+        ),
         short_summaries=True,  # a summary's head, so it leaves the budget to the rest
         recipe=(
             "quality"

@@ -40,6 +40,7 @@ class WorkflowState:
     # (`extraction_policy.effective`), never from the request; "" when none is set.
     operator_policy: str = ""
     max_tokens: int = 4096
+    strict_source_indices: bool = False
     extra_tags: list[str] = field(default_factory=list)
     # The downgrade the request declared for every extracted fact (`imported`); None
     # stores the class the fact's trace implies, `extracted`.
