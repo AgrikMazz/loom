@@ -95,6 +95,81 @@ def test_valid_model_indices_pass_and_repair_remains_lexical() -> None:
     assert scopes == {"deploy": SCOPE_LEXICAL}
 
 
+@pytest.mark.parametrize("raw_index", [True, 0.5])
+async def test_default_extraction_repairs_malformed_indices_as_lexical(
+    monkeypatch: pytest.MonkeyPatch, raw_index: Any
+) -> None:
+    from server.memory.app.extract import enrich
+    from server.memory.app.extract.evidence import _scoped_evidence_refs
+    from server.memory.app.extract.handler import _link_written_memories_to_evidence
+    from server.memory.app.extract.parse import _parse_fact_list
+
+    messages = [
+        {"role": "user", "content": "Use red."},
+        {"role": "user", "content": "Use blue."},
+    ]
+    facts = _parse_fact_list(
+        json.dumps(
+            {
+                "facts": [
+                    {
+                        "key": "color",
+                        "value": "Use red.",
+                        "entities": ["red"],
+                        "source_message_indices": [raw_index],
+                    }
+                ]
+            }
+        ),
+        source_message_count=len(messages),
+    )
+    assert facts[0].source_message_indices == []
+    assert facts[0].source_indices_invalid
+
+    [repaired] = enrich._repair(facts, messages)
+    refs, scopes = _scoped_evidence_refs(
+        messages,
+        [
+            {
+                "key": repaired.memory_key,
+                "value": repaired.value,
+                "entities": repaired.entities,
+                "source_message_indices": repaired.source_message_indices,
+                "source_indices_repaired": repaired.source_indices_repaired,
+            }
+        ],
+        ["e-red", "e-blue"],
+    )
+    assert [ref[0] for ref in refs["color"]] == ["e-red"]
+    assert scopes == {"color": "lexical"}
+
+    async def written_links(_ch: Any, _input: Any, _keys: list[str]) -> list[tuple[str, str]]:
+        return [("color", "memory-id")]
+
+    linked: list[dict[str, Any]] = []
+
+    async def link_sources(**kwargs: Any) -> None:
+        linked.append(kwargs)
+
+    monkeypatch.setattr("server.memory.app.extract.handler.get_client", lambda: object())
+    monkeypatch.setattr("server.memory.app.extract.evidence._written_links", written_links)
+    monkeypatch.setattr("server.memory.app.evidence.link_belief_sources", link_sources)
+    counts = {"cited": 0, "lexical": 0, "window": 0}
+    linked_count = await _link_written_memories_to_evidence(
+        type("Input", (), {"org": "o", "namespace": "n"})(),
+        ["color"],
+        ["e-red", "e-blue"],
+        evidence_refs_by_memory_key=refs,
+        evidence_scope_by_memory_key=scopes,
+        grounding_counts=counts,
+    )
+
+    assert linked_count == 1
+    assert linked[0]["support_type"] == "lexical_support"
+    assert linked[0]["evidence_spans_by_memory_key"] == refs
+    assert counts == {"cited": 0, "lexical": 1, "window": 0}
+
+
 async def test_strict_record_requests_are_refused_before_queueing(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

@@ -362,10 +362,9 @@ def _evidence_refs_by_memory_key(
         scoped_refs: list[tuple[str, int, int]] = []
         seen: set[tuple[str, int, int]] = set()
         for idx_raw in raw_indices:
-            try:
-                idx = int(idx_raw)
-            except (TypeError, ValueError):
+            if type(idx_raw) is not int:
                 continue
+            idx = idx_raw
             evidence_id = evidence_by_index.get(idx)
             if not evidence_id:
                 continue

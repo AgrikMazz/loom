@@ -142,14 +142,16 @@ def _parse_fact_list(
         if isinstance(raw_sources, list):
             seen_source_indices: set[int] = set()
             for idx_raw in raw_sources[:3]:
-                try:
-                    idx = int(idx_raw)
-                except (TypeError, ValueError, OverflowError):
+                if type(idx_raw) is not int:
                     continue
-                if idx < 0 or idx in seen_source_indices:
+                if (
+                    idx_raw < 0
+                    or (source_message_count is not None and idx_raw >= source_message_count)
+                    or idx_raw in seen_source_indices
+                ):
                     continue
-                seen_source_indices.add(idx)
-                source_message_indices.append(idx)
+                seen_source_indices.add(idx_raw)
+                source_message_indices.append(idx_raw)
         # ISO shape only (YYYY-MM-DD[THH:MM:SS]); anything else → None.
         # Date-only is padded to a full datetime for CH compat.
         raw_anchor = raw.get("temporal_anchor")
